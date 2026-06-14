@@ -1,6 +1,6 @@
 // Service worker — maakt de app offline beschikbaar.
 // Verhoog CACHE bij elke release zodat oude bestanden worden vervangen.
-const CACHE = 'workout-v3';
+const CACHE = 'workout-v4';
 const ASSETS = [
   './',
   './index.html',

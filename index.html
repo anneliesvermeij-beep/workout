@@ -112,6 +112,7 @@
       <div class="chip" data-k="schouders"><span class="ico">💪</span>Schouders</div>
       <div class="chip" data-k="buik"><span class="ico">🔥</span>Buik</div>
       <div class="chip" data-k="billen"><span class="ico">🍑</span>Billen</div>
+      <div class="chip" data-k="rug"><span class="ico">🔙</span>Rug</div>
     </div>
     <div class="hint" id="focusHint">Tik op twee gebieden. Schouderoefeningen zijn polsvriendelijk gekozen.</div>
   </div>
@@ -247,8 +248,20 @@ const DB = {
     {n:"Donkey kicks (R)", d:"Andere kant. Knijp de bil bovenin. Onderrug niet hol trekken."},
     {n:"Staande kickback", d:"Staand, been gestrekt naar achteren stuwen. Knijp de bil."},
   ],
+  rug: [
+    {n:"Bent-over row", d:"Buig vanuit de heupen voorover, rug recht. Trek de halters naar je ribben, knijp je schouderbladen samen.", dumbbell:true},
+    {n:"Single-arm row (L)", d:"Steun met je rechterhand op je dij, trek de halter in je linkerhand omhoog langs je lichaam.", dumbbell:true},
+    {n:"Single-arm row (R)", d:"Andere kant. Trek de halter rechts omhoog, elleboog dicht langs je lijf.", dumbbell:true},
+    {n:"Superman", d:"Op je buik, armen en benen tegelijk van de grond tillen. Knijp je rug en billen samen. Polsvriendelijk.", dumbbell:false},
+    {n:"Reverse snow angels", d:"Op je buik, armen gestrekt langs je lichaam in een grote boog naar boven en terug. Schouderbladen knijpen."},
+    {n:"Good morning", d:"Halters op je schouders/borst, buig vanuit de heupen voorover met rechte rug, kom weer omhoog.", dumbbell:true},
+    {n:"Dumbbell pullover", d:"Op je rug, armen gestrekt met halter boven je hoofd, breng 'm in een boog over je hoofd en terug.", dumbbell:true},
+    {n:"Bent-over reverse fly", d:"Voorovergebogen, halters in een boog zijwaarts omhoog. Knijp je bovenrug samen.", dumbbell:true},
+    {n:"Swimmers", d:"Op je buik, armen en benen los van de grond, beweeg ze afwisselend op en neer als bij zwemmen."},
+    {n:"Bird dog", d:"Op handen en knieën, strek tegenovergestelde arm en been uit. Rustig en gecontroleerd.", wrist:true},
+  ],
 };
-const FOCUS_LABEL = {benen:"Benen", core:"Core", schouders:"Schouders", buik:"Buik", billen:"Billen"};
+const FOCUS_LABEL = {benen:"Benen", core:"Core", schouders:"Schouders", buik:"Buik", billen:"Billen", rug:"Rug"};
 
 /* ---------------- Illustraties (poppetjes) ----------------
    Eenvoudige SVG-houdingen. l=lijnen, l2=hulplijnen (muur/bankje),
@@ -282,14 +295,20 @@ const POSE = {
   yraise:{h:[50,22],l:[[50,30,50,60],[50,60,44,88],[50,60,56,88],[50,38,34,26],[50,38,66,26]],db:[[33,25],[67,25]]},
   reversefly:{h:[50,30],l:[[50,36,50,58],[50,58,42,80],[50,58,58,80],[50,42,32,50],[50,42,68,50]],db:[[31,51],[69,51]]},
   uprightrow:{h:[50,24],l:[[50,30,50,60],[50,60,44,88],[50,60,56,88],[50,36,38,42],[38,42,47,46],[50,36,62,42],[62,42,53,46]],db:[[47,47],[53,47]]},
-  stretch:{h:[50,24],l:[[50,30,50,60],[50,60,44,88],[50,60,56,88],[50,36,64,24],[50,36,42,48]]}
+  stretch:{h:[50,24],l:[[50,30,50,60],[50,60,44,88],[50,60,56,88],[50,36,64,24],[50,36,42,48]]},
+  row:{h:[34,36],l:[[40,40,58,50],[58,50,60,69],[60,69,58,88],[42,42,52,54]],db:[[52,55]]},
+  superman:{h:[33,68],l:[[37,72,62,72],[37,72,22,65],[62,72,78,65]],gy:80},
+  goodmorning:{h:[35,36],l:[[42,40,58,50],[58,50,60,69],[60,69,58,88],[43,43,37,35]]},
+  pullover:{h:[32,70],l:[[35,73,57,73],[35,73,21,65],[57,73,67,63],[67,63,65,82]],db:[[20,64]],gy:80},
+  birddog:{h:[32,58],l:[[38,62,58,62],[38,62,38,78],[58,62,58,78],[38,62,24,57],[58,62,74,57]],gy:80}
 };
 const NAME2POSE = {
   "Squats":"squat","Goblet squat":"squat","Reverse lunges":"lunge","Bulgaarse split squat (L)":"lunge","Bulgaarse split squat (R)":"lunge","Squat pulses":"squat","Jump squats":"jump","Curtsy lunges":"lunge","Romanian deadlift":"hinge","Wall sit":"wallsit","Step-ups":"lunge",
   "Plank op onderarmen":"plank","Side plank (L)":"sideplank","Side plank (R)":"sideplank","Dead bug":"deadbug","Hollow hold":"hollow","Russian twists":"twist","Bicycle crunches":"bicycle","Leg raises":"legraise","Heel taps":"crunch","Mountain climbers":"plank",
   "Schouderpers":"press","Laterale raise":"lateral","Front raise":"front","Reverse fly":"reversefly","Arnold press":"press","Upright row":"uprightrow","Y-raise":"yraise","Press pulses":"press","Isometrische zijhef":"lateral",
   "Crunches":"crunch","Reverse crunch":"legraise","Flutter kicks":"flutter","Sit-ups":"situp","V-ups":"vup","Toe touches":"vup","Scissor kicks":"flutter",
-  "Glute bridge":"bridge","Single-leg bridge (L)":"singlebridge","Single-leg bridge (R)":"singlebridge","Hip thrust":"hipthrust","Frog pumps":"bridge","Sumo squat":"squat","Staande kickback":"kickback","Donkey kicks (L)":"donkeykick","Donkey kicks (R)":"donkeykick"
+  "Glute bridge":"bridge","Single-leg bridge (L)":"singlebridge","Single-leg bridge (R)":"singlebridge","Hip thrust":"hipthrust","Frog pumps":"bridge","Sumo squat":"squat","Staande kickback":"kickback","Donkey kicks (L)":"donkeykick","Donkey kicks (R)":"donkeykick",
+  "Bent-over row":"row","Single-arm row (L)":"row","Single-arm row (R)":"row","Superman":"superman","Reverse snow angels":"superman","Good morning":"goodmorning","Dumbbell pullover":"pullover","Bent-over reverse fly":"reversefly","Swimmers":"superman","Bird dog":"birddog"
 };
 function imgFor(name){ return NAME2POSE[name] || "stand"; }
 function renderPose(p){
