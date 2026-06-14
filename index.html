@@ -82,8 +82,9 @@
   .counthint{font-size:14px; color:var(--muted)}
   /* preview list */
   #preview{display:none}
-  .exItem{display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line)}
+  .exItem{display:flex; align-items:flex-start; gap:12px; padding:12px 0; border-bottom:1px solid var(--line)}
   .exItem:last-child{border-bottom:0}
+  .exItem .ds{font-size:13px; color:var(--text); opacity:.85; line-height:1.45; margin:3px 0 2px}
   .exItem .num{width:44px; height:44px; flex:none; border-radius:11px; background:var(--panel2); display:flex; align-items:center; justify-content:center; font-size:18px; color:var(--muted); font-weight:700; overflow:hidden; padding:3px}
   .poseSvg{width:100%; height:100%; display:block}
   .poseSvg line,.poseSvg circle{stroke:currentColor; stroke-width:4.5; fill:none; stroke-linecap:round; stroke-linejoin:round}
@@ -383,7 +384,7 @@ function buildPlan(){
     // elke ronde lichte variatie in volgorde
     const round = r===0 ? baseRound : shuffle(baseRound);
     round.forEach((ex,i)=>{
-      seg.push({type:"work", sec:work, name:ex.n, desc:ex.desc, focus:ex.focus, round:r+1, dumbbell:ex.dumbbell});
+      seg.push({type:"work", sec:work, name:ex.n, desc:ex.d, focus:ex.focus, round:r+1, dumbbell:ex.dumbbell});
       const lastOfRound = i===round.length-1;
       if(!(lastOfRound && r===rounds-1)){
         seg.push({type:"rest", sec: lastOfRound ? restBetweenRounds : rest,
@@ -408,20 +409,24 @@ function renderPreview(){
   let curRound = 0;
   plan.segments.forEach(s=>{
     if(s.type==='prep') return;
-    if(s.warm){ addItem(list, renderPose(POSE.jump),"Warming-up", fmt(s.sec), "5 min losmaken"); return; }
-    if(s.cool){ addItem(list, renderPose(POSE.stretch),"Cooldown", fmt(s.sec), "rekken & ademen"); return; }
+    if(s.warm){ addItem(list, renderPose(POSE.jump),"Warming-up", fmt(s.sec), "5 min losmaken", s.desc); return; }
+    if(s.cool){ addItem(list, renderPose(POSE.stretch),"Cooldown", fmt(s.sec), "rekken & ademen", s.desc); return; }
     if(s.type==='rest') return;
     if(s.round && s.round!==curRound){ curRound=s.round; const d=document.createElement('div'); d.className='roundsep'; d.textContent="Ronde "+curRound+" / "+plan.rounds; list.appendChild(d); }
-    addItem(list, renderPose(POSE[imgFor(s.name)]), s.name, work+"s", (s.dumbbell?"🏋️ ":"")+(FOCUS_LABEL[s.focus]||""));
+    addItem(list, renderPose(POSE[imgFor(s.name)]), s.name, work+"s", (s.dumbbell?"🏋️ ":"")+(FOCUS_LABEL[s.focus]||""), s.desc);
   });
   document.getElementById('prevTitle').textContent = sel.map(k=>FOCUS_LABEL[k]).join(" + ");
   document.getElementById('prevMeta').textContent = "≈ "+fmt(plan.total)+" · "+plan.rounds+" rondes · "+work+"s/"+rest+"s";
   document.getElementById('preview').style.display='block';
   document.getElementById('preview').scrollIntoView({behavior:'smooth', block:'start'});
 }
-function addItem(parent, ico, name, time, tag){
+function addItem(parent, ico, name, time, tag, desc){
   const el = document.createElement('div'); el.className='exItem';
-  el.innerHTML = `<div class="num">${ico}</div><div style="flex:1"><div class="nm">${name}</div><div class="tg">${tag}</div></div><div class="tg">${time}</div>`;
+  el.innerHTML = `<div class="num">${ico}</div>`+
+    `<div style="flex:1"><div class="nm">${name}</div>`+
+    (desc?`<div class="ds">${desc}</div>`:``)+
+    `<div class="tg">${tag}</div></div>`+
+    `<div class="tg">${time}</div>`;
   parent.appendChild(el);
 }
 
