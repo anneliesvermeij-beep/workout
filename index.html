@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Workout">
+<title>Mijn Workout</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1f2430; --line:#2a3040;
+    --text:#eef1f6; --muted:#9aa4b6; --accent:#ff5a3c; --accent2:#36d399;
+    --warn:#ffb020; --rest:#3aa0ff; --radius:16px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; height:100%}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .wrap{max-width:560px; margin:0 auto; padding:18px 16px 40px}
+  h1{font-size:22px; margin:6px 0 2px; letter-spacing:.3px}
+  .sub{color:var(--muted); font-size:13px; margin-bottom:18px}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px; margin-bottom:16px}
+  .label{font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; margin-bottom:10px; font-weight:600}
+  .chips{display:flex; flex-wrap:wrap; gap:8px}
+  .chip{
+    border:1px solid var(--line); background:var(--panel2); color:var(--text);
+    padding:10px 14px; border-radius:999px; font-size:15px; cursor:pointer; user-select:none;
+    transition:.15s; display:flex; align-items:center; gap:7px;
+  }
+  .chip .ico{font-size:17px}
+  .chip[data-on="1"]{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600}
+  .chip.muted[data-on="1"]{background:var(--accent2); border-color:var(--accent2); color:#04261b}
+  .row{display:flex; gap:10px; flex-wrap:wrap}
+  .seg{display:flex; gap:6px; background:var(--panel2); padding:5px; border-radius:12px}
+  .seg button{
+    border:0; background:transparent; color:var(--muted); padding:9px 13px; border-radius:9px;
+    font-size:14px; cursor:pointer; font-weight:600; transition:.15s
+  }
+  .seg button[data-on="1"]{background:var(--accent); color:#fff}
+  .hint{font-size:12px; color:var(--muted); margin-top:10px; line-height:1.5}
+  .big{
+    width:100%; border:0; border-radius:14px; padding:18px; font-size:18px; font-weight:700;
+    background:var(--accent); color:#fff; cursor:pointer; letter-spacing:.3px; transition:.15s
+  }
+  .big:disabled{opacity:.4; cursor:not-allowed}
+  .big.ghost{background:var(--panel2); color:var(--text); border:1px solid var(--line)}
+  .meta{display:flex; justify-content:space-between; font-size:13px; color:var(--muted); margin-top:12px}
+
+  /* Player */
+  #player{position:fixed; inset:0; background:var(--bg); display:none; flex-direction:column;
+    padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 18px); z-index:50}
+  #player.show{display:flex}
+  .ptop{display:flex; justify-content:space-between; align-items:center; gap:10px}
+  .phase{font-size:14px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--muted)}
+  .xbtn{background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:8px 12px; font-size:14px; cursor:pointer}
+  .pcenter{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:6px}
+  .focusTag{font-size:13px; font-weight:700; letter-spacing:.5px; padding:5px 12px; border-radius:999px; background:var(--panel2); color:var(--muted)}
+  .exName{font-size:30px; font-weight:800; line-height:1.15; margin:6px 4px 0}
+  .exDesc{color:var(--muted); font-size:15px; max-width:420px; line-height:1.5; margin-top:6px}
+  .clock{font-size:96px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1; margin:14px 0 4px}
+  .ring{position:relative; width:230px; height:230px; margin:6px auto}
+  .ring svg{transform:rotate(-90deg)}
+  .ring .ctr{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:66px; font-weight:800; font-variant-numeric:tabular-nums}
+  .nextup{color:var(--muted); font-size:14px; margin-top:10px}
+  .nextup b{color:var(--text)}
+  .pbar{height:6px; background:var(--panel2); border-radius:99px; overflow:hidden; margin:14px 0}
+  .pbar > div{height:100%; background:var(--accent); width:0%; transition:width .3s}
+  .pctrls{display:flex; gap:10px}
+  .pctrls button{flex:1; border:0; border-radius:14px; padding:16px; font-size:16px; font-weight:700; cursor:pointer; background:var(--panel2); color:var(--text); border:1px solid var(--line)}
+  .pctrls .main{background:var(--accent); color:#fff; border-color:var(--accent); flex:2}
+  .state-work{--accent:#ff5a3c}
+  body.is-rest #player .clock,body.is-rest #player .ring .ctr{color:var(--rest)}
+  body.is-prep #player .clock,body.is-prep #player .ring .ctr{color:var(--warn)}
+  .counthint{font-size:14px; color:var(--muted)}
+  /* preview list */
+  #preview{display:none}
+  .exItem{display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line)}
+  .exItem:last-child{border-bottom:0}
+  .exItem .num{width:26px; height:26px; flex:none; border-radius:50%; background:var(--panel2); display:flex; align-items:center; justify-content:center; font-size:12px; color:var(--muted); font-weight:700}
+  .exItem .nm{font-weight:600; font-size:15px}
+  .exItem .tg{font-size:12px; color:var(--muted)}
+  .roundsep{font-size:12px; color:var(--accent); font-weight:700; text-transform:uppercase; letter-spacing:1px; padding:14px 0 4px}
+  a.link{color:var(--accent2); cursor:pointer; text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="wrap" id="setup">
+  <h1>🔥 Mijn Workout</h1>
+  <div class="sub">Pittige intervaltraining van 45 minuten · 45s werk / 15s rust</div>
+
+  <div class="card">
+    <div class="label">Kies 2 focusgebieden</div>
+    <div class="chips" id="focusChips">
+      <div class="chip" data-k="benen"><span class="ico">🦵</span>Benen</div>
+      <div class="chip" data-k="core"><span class="ico">🎯</span>Core</div>
+      <div class="chip" data-k="schouders"><span class="ico">💪</span>Schouders</div>
+      <div class="chip" data-k="buik"><span class="ico">🔥</span>Buik</div>
+      <div class="chip" data-k="billen"><span class="ico">🍑</span>Billen</div>
+    </div>
+    <div class="hint" id="focusHint">Tik op twee gebieden. Schouderoefeningen zijn polsvriendelijk gekozen.</div>
+  </div>
+
+  <div class="card">
+    <div class="label">Duur</div>
+    <div class="seg" id="durSeg">
+      <button data-v="30">30 min</button>
+      <button data-v="45" data-on="1">45 min</button>
+      <button data-v="60">60 min</button>
+    </div>
+    <div class="label" style="margin-top:16px">Intensiteit</div>
+    <div class="seg" id="intSeg">
+      <button data-w="40" data-r="20">Pittig 40/20</button>
+      <button data-w="45" data-r="15" data-on="1">Heftig 45/15</button>
+      <button data-w="30" data-r="30">HIIT 30/30</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between; align-items:center">
+      <div>
+        <div style="font-weight:600">Polsen sparen</div>
+        <div class="hint" style="margin-top:3px">Vermijdt alle oefeningen met steun op de handen</div>
+      </div>
+      <div class="seg" id="wristSeg">
+        <button data-v="1" data-on="1">Aan</button>
+        <button data-v="0">Uit</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="big" id="genBtn">Workout samenstellen →</button>
+
+  <div class="card" id="preview" style="margin-top:16px">
+    <div class="label" id="prevTitle">Jouw workout</div>
+    <div id="prevList"></div>
+    <div class="meta"><span id="prevMeta"></span><a class="link" id="regenBtn">↻ Andere oefeningen</a></div>
+    <button class="big" id="startBtn" style="margin-top:16px">▶ Start workout</button>
+  </div>
+</div>
+
+<!-- Player -->
+<div id="player">
+  <div class="ptop">
+    <span class="phase" id="phaseLbl">Klaarmaken</span>
+    <button class="xbtn" id="quitBtn">Stoppen ✕</button>
+  </div>
+  <div class="pcenter">
+    <span class="focusTag" id="focusTag">—</span>
+    <div class="exName" id="exName">Klaarmaken…</div>
+    <div class="exDesc" id="exDesc"></div>
+    <div class="ring">
+      <svg width="230" height="230" viewBox="0 0 230 230">
+        <circle cx="115" cy="115" r="104" fill="none" stroke="var(--panel2)" stroke-width="14"/>
+        <circle id="ringFg" cx="115" cy="115" r="104" fill="none" stroke="var(--accent)" stroke-width="14" stroke-linecap="round"
+          stroke-dasharray="653.45" stroke-dashoffset="0"/>
+      </svg>
+      <div class="ctr" id="clock">10</div>
+    </div>
+    <div class="nextup" id="nextUp"></div>
+  </div>
+  <div class="pbar"><div id="totalBar"></div></div>
+  <div class="meta" style="margin-top:0"><span id="totalElapsed">0:00</span><span id="totalLeft"></span></div>
+  <div class="pctrls">
+    <button id="prevBtn">⏮ Vorige</button>
+    <button class="main" id="pauseBtn">⏸ Pauze</button>
+    <button id="skipBtn">Volgende ⏭</button>
+  </div>
+</div>
+
+<script>
+/* ---------------- Oefeningen-database ----------------
+   wrist:true = steun op handen (wordt verborgen bij 'polsen sparen')
+   dumbbell:true = met halter(s) — anders ook met lichaamsgewicht prima  */
+const DB = {
+  benen: [
+    {n:"Squats", d:"Voeten op schouderbreedte, diep zakken, borst rechtop. Explosief omhoog."},
+    {n:"Goblet squat", d:"Halter voor de borst, diep zakken. Hou je rug recht.", dumbbell:true},
+    {n:"Reverse lunges", d:"Afwisselend met één been naar achteren stappen en diep zakken."},
+    {n:"Bulgaarse split squat (L)", d:"Achterste voet verhoogd. Zak diep door de voorste knie."},
+    {n:"Bulgaarse split squat (R)", d:"Andere been voor. Zak diep en gecontroleerd."},
+    {n:"Squat pulses", d:"Blijf laag in de squat en pulseer in een klein bereik. Brandt!"},
+    {n:"Jump squats", d:"Squat en spring explosief omhoog. Land zacht door de knieën."},
+    {n:"Curtsy lunges", d:"Been gekruist naar achteren, afwisselend. Voel je billen en quads."},
+    {n:"Romanian deadlift", d:"Halters langs de benen, heupen naar achteren, rug recht. Voel je hamstrings.", dumbbell:true},
+    {n:"Wall sit", d:"Rug tegen de muur, knieën 90°. Stilstaan en doorbijten."},
+    {n:"Step-ups", d:"Stap afwisselend op een stevige stoel/bankje. Duw door de hiel.", dumbbell:true},
+  ],
+  core: [
+    {n:"Plank op onderarmen", d:"Onderarmen op de grond, lijf kaarsrecht. Buik en billen aanspannen."},
+    {n:"Side plank (L)", d:"Op onderarm, heupen hoog. Geen steun op de hand."},
+    {n:"Side plank (R)", d:"Andere kant, onderarm op de grond. Heupen hoog houden."},
+    {n:"Dead bug", d:"Op je rug, armen omhoog. Tegenovergestelde arm/been laten zakken, onderrug plat."},
+    {n:"Hollow hold", d:"Op je rug, schouders en benen iets van de grond. Onderrug tegen de mat."},
+    {n:"Russian twists", d:"Zittend, leun terug, draai met halter van links naar rechts.", dumbbell:true},
+    {n:"Bicycle crunches", d:"Elleboog naar tegenovergestelde knie, afwisselend in een fietsbeweging."},
+    {n:"Leg raises", d:"Op je rug, gestrekte benen omhoog en gecontroleerd zakken. Onderrug plat."},
+    {n:"Heel taps", d:"Op je rug, schouders omhoog, tik afwisselend je hielen aan."},
+    {n:"Mountain climbers", d:"Plankhouding, knieën snel naar de borst trekken.", wrist:true},
+  ],
+  schouders: [
+    {n:"Schouderpers", d:"Halters op schouderhoogte, recht omhoog drukken. Rug recht.", dumbbell:true},
+    {n:"Laterale raise", d:"Halters zijwaarts tot schouderhoogte heffen. Lichte buiging in de elleboog.", dumbbell:true},
+    {n:"Front raise", d:"Halters recht voor je omhoog tot schouderhoogte. Gecontroleerd terug.", dumbbell:true},
+    {n:"Reverse fly", d:"Licht voorovergebogen, halters zijwaarts knijpen. Schouderbladen samen.", dumbbell:true},
+    {n:"Arnold press", d:"Start met palmen naar je toe, draai en druk omhoog.", dumbbell:true},
+    {n:"Upright row", d:"Halters dicht langs je lichaam omhoog tot borsthoogte, ellebogen leiden.", dumbbell:true},
+    {n:"Y-raise", d:"Halters in een Y-vorm schuin omhoog heffen. Onderste trapezius en schouders.", dumbbell:true},
+    {n:"Press pulses", d:"Halters boven schouderhoogte, kleine pulsen omhoog. Voelt zwaar!", dumbbell:true},
+    {n:"Isometrische zijhef", d:"Halters op schouderhoogte zijwaarts vasthouden. Stilstaan en branden.", dumbbell:true},
+  ],
+  buik: [
+    {n:"Crunches", d:"Op je rug, schouderbladen van de grond, knijp je buik samen."},
+    {n:"Reverse crunch", d:"Knieën naar de borst, heupen iets oprollen van de grond."},
+    {n:"Flutter kicks", d:"Op je rug, benen gestrekt, snel afwisselend op en neer schoppen."},
+    {n:"Sit-ups", d:"Volledige sit-up, gecontroleerd terug. Optioneel halter vasthouden."},
+    {n:"V-ups", d:"Armen en benen tegelijk omhoog naar een V. Raak je tenen."},
+    {n:"Toe touches", d:"Benen recht omhoog, reik met je handen naar je tenen."},
+    {n:"Plank op onderarmen", d:"Onderarmen op de grond, kaarsrecht. Buik strak aanspannen."},
+    {n:"Scissor kicks", d:"Benen kruisen afwisselend over elkaar net boven de grond."},
+  ],
+  billen: [
+    {n:"Glute bridge", d:"Op je rug, voeten plat, heupen omhoog stuwen. Knijp je billen bovenin."},
+    {n:"Single-leg bridge (L)", d:"Eén been gestrekt, stuw met de andere de heupen omhoog."},
+    {n:"Single-leg bridge (R)", d:"Andere kant. Knijp de bil bovenin stevig samen."},
+    {n:"Hip thrust", d:"Schouders op een bankje, halter op de heup, krachtig omhoog stuwen.", dumbbell:true},
+    {n:"Frog pumps", d:"Op je rug, voetzolen tegen elkaar, heupen omhoog pompen."},
+    {n:"Sumo squat", d:"Brede stand, tenen naar buiten, diep zakken. Optioneel halter.", dumbbell:true},
+    {n:"Curtsy lunges", d:"Been gekruist naar achteren, afwisselend. Voel de gluteus medius."},
+    {n:"Donkey kicks (L)", d:"Op onderarmen en knieën, been naar achteren omhoog trappen."},
+    {n:"Donkey kicks (R)", d:"Andere kant. Knijp de bil bovenin. Onderrug niet hol trekken."},
+    {n:"Staande kickback", d:"Staand, been gestrekt naar achteren stuwen. Knijp de bil."},
+  ],
+};
+const FOCUS_LABEL = {benen:"Benen", core:"Core", schouders:"Schouders", buik:"Buik", billen:"Billen"};
+
+/* ---------------- State ---------------- */
+let sel = ["benen","billen"];   // default
+let dur = 45, work = 45, rest = 15, wrist = 1;
+let plan = null;   // {segments:[...], rounds, perRound}
+
+/* chip selection (max 2) */
+const chipsEl = document.getElementById('focusChips');
+function paintChips(){
+  [...chipsEl.children].forEach(c=>{
+    const on = sel.includes(c.dataset.k);
+    c.dataset.on = on ? "1":"0";
+    c.classList.toggle('muted', false);
+  });
+  document.getElementById('focusHint').textContent =
+    sel.length<2 ? "Tik op nog "+(2-sel.length)+" gebied. Schouders zijn polsvriendelijk." :
+    "Geselecteerd: "+sel.map(k=>FOCUS_LABEL[k]).join(" + ")+". Polsvriendelijk waar nodig.";
+  document.getElementById('genBtn').disabled = sel.length!==2;
+}
+chipsEl.addEventListener('click', e=>{
+  const c = e.target.closest('.chip'); if(!c) return;
+  const k = c.dataset.k;
+  if(sel.includes(k)) sel = sel.filter(x=>x!==k);
+  else { if(sel.length>=2) sel.shift(); sel.push(k); }
+  paintChips();
+  document.getElementById('preview').style.display='none';
+});
+
+/* segmented controls */
+function segSetup(id, cb){
+  const el = document.getElementById(id);
+  el.addEventListener('click', e=>{
+    const b = e.target.closest('button'); if(!b) return;
+    [...el.children].forEach(x=>x.dataset.on="0"); b.dataset.on="1"; cb(b);
+    document.getElementById('preview').style.display='none';
+  });
+}
+segSetup('durSeg', b=> dur=+b.dataset.v);
+segSetup('intSeg', b=>{ work=+b.dataset.w; rest=+b.dataset.r; });
+segSetup('wristSeg', b=> wrist=+b.dataset.v);
+
+/* ---------------- Workout generator ---------------- */
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0; [a[i],a[j]]=[a[j],a[i]];} return a; }
+
+function buildPlan(){
+  const warmupSec = 5*60;
+  const cooldownSec = dur>=45 ? 4*60 : 3*60;
+  const cycle = work + rest;                       // sec per oefening
+  const restBetweenRounds = 30;
+  const targetWork = dur*60 - warmupSec - cooldownSec;
+
+  // pool per focus, filter polsen
+  const pool = {};
+  sel.forEach(k=> pool[k] = shuffle(DB[k].filter(x=> wrist ? !x.wrist : true)));
+
+  // oefeningen per ronde: 6 of 8 (3-4 per focus), afgestemd op duur
+  const perRound = dur>=60 ? 8 : 6;
+  const roundSec = perRound*cycle + restBetweenRounds;
+  let rounds = Math.max(2, Math.round((targetWork+restBetweenRounds)/roundSec));
+
+  // bouw één basis-ronde: afwisselen tussen de 2 focusgebieden
+  const idx = {[sel[0]]:0, [sel[1]]:0};
+  const baseRound = [];
+  for(let i=0;i<perRound;i++){
+    const f = sel[i%2];
+    const list = pool[f];
+    const ex = list[ idx[f] % list.length ];
+    idx[f]++;
+    baseRound.push({...ex, focus:f});
+  }
+
+  // segmenten
+  const seg = [];
+  seg.push({type:"prep", sec:10, name:"Klaarmaken", desc:"Zorg dat je halters klaarliggen.", focus:null});
+  seg.push({type:"work", sec:warmupSec, name:"Warming-up", desc:"Rustig op gang: armcirkels, heupen losdraaien, een paar squats en knieheffen. Maak je gewrichten warm.", focus:null, warm:true});
+
+  for(let r=0;r<rounds;r++){
+    // elke ronde lichte variatie in volgorde
+    const round = r===0 ? baseRound : shuffle(baseRound);
+    round.forEach((ex,i)=>{
+      seg.push({type:"work", sec:work, name:ex.n, desc:ex.desc, focus:ex.focus, round:r+1, dumbbell:ex.dumbbell});
+      const lastOfRound = i===round.length-1;
+      if(!(lastOfRound && r===rounds-1)){
+        seg.push({type:"rest", sec: lastOfRound ? restBetweenRounds : rest,
+                  name: lastOfRound ? "Ronde-rust" : "Rust",
+                  desc: lastOfRound ? "Even ademhalen, drink wat. Volgende ronde komt eraan." : "Schud los, adem diep.",
+                  focus:null});
+      }
+    });
+  }
+  seg.push({type:"work", sec:cooldownSec, name:"Cooldown", desc:"Adem rustig uit en rek je quads, hamstrings, billen en schouders. Goed gedaan!", focus:null, cool:true});
+
+  const total = seg.reduce((s,x)=>s+x.sec,0);
+  plan = {segments:seg, rounds, perRound, total};
+  return plan;
+}
+
+function fmt(s){ s=Math.max(0,Math.round(s)); const m=(s/60)|0; const r=s%60; return m+":"+String(r).padStart(2,'0'); }
+
+function renderPreview(){
+  buildPlan();
+  const list = document.getElementById('prevList'); list.innerHTML="";
+  let curRound = 0;
+  plan.segments.forEach(s=>{
+    if(s.type==='prep') return;
+    if(s.warm){ addItem(list,"☀️","Warming-up", fmt(s.sec), "5 min losmaken"); return; }
+    if(s.cool){ addItem(list,"🧊","Cooldown", fmt(s.sec), "rekken & ademen"); return; }
+    if(s.type==='rest') return;
+    if(s.round && s.round!==curRound){ curRound=s.round; const d=document.createElement('div'); d.className='roundsep'; d.textContent="Ronde "+curRound+" / "+plan.rounds; list.appendChild(d); }
+    addItem(list, s.dumbbell?"🏋️":"•", s.name, work+"s", FOCUS_LABEL[s.focus]||"");
+  });
+  document.getElementById('prevTitle').textContent = sel.map(k=>FOCUS_LABEL[k]).join(" + ");
+  document.getElementById('prevMeta').textContent = "≈ "+fmt(plan.total)+" · "+plan.rounds+" rondes · "+work+"s/"+rest+"s";
+  document.getElementById('preview').style.display='block';
+  document.getElementById('preview').scrollIntoView({behavior:'smooth', block:'start'});
+}
+function addItem(parent, ico, name, time, tag){
+  const el = document.createElement('div'); el.className='exItem';
+  el.innerHTML = `<div class="num">${ico}</div><div style="flex:1"><div class="nm">${name}</div><div class="tg">${tag}</div></div><div class="tg">${time}</div>`;
+  parent.appendChild(el);
+}
+
+document.getElementById('genBtn').addEventListener('click', renderPreview);
+document.getElementById('regenBtn').addEventListener('click', renderPreview);
+
+/* ---------------- Player / timer ---------------- */
+const P = document.getElementById('player');
+let i=0, remaining=0, paused=false, ticker=null, elapsedTotal=0, audioCtx=null;
+const RING_LEN = 2*Math.PI*104;
+
+function beep(freq=880, dur=0.12, type='sine', vol=0.25){
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type; o.frequency.value=freq; o.connect(g); g.connect(audioCtx.destination);
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+dur);
+    o.start(); o.stop(audioCtx.currentTime+dur);
+  }catch(e){}
+}
+function vibrate(ms){ if(navigator.vibrate) navigator.vibrate(ms); }
+
+function startWorkout(){
+  if(!plan) buildPlan();
+  i=0; elapsedTotal=0; paused=false;
+  document.getElementById('setup').style.display='none';
+  P.classList.add('show');
+  if(!audioCtx){ try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+  loadSeg();
+  run();
+}
+function loadSeg(){
+  const s = plan.segments[i];
+  remaining = s.sec;
+  document.body.classList.toggle('is-rest', s.type==='rest');
+  document.body.classList.toggle('is-prep', s.type==='prep');
+  document.getElementById('phaseLbl').textContent =
+    s.type==='prep' ? "Klaarmaken" : s.type==='rest' ? "Rust" : s.warm?"Warming-up":s.cool?"Cooldown":"Work";
+  document.getElementById('focusTag').style.display = s.focus ? "inline-block":"none";
+  if(s.focus) document.getElementById('focusTag').textContent = (s.dumbbell?"🏋️ ":"")+FOCUS_LABEL[s.focus]+(s.round?" · ronde "+s.round:"");
+  document.getElementById('exName').textContent = s.name;
+  document.getElementById('exDesc').textContent = s.desc||"";
+  // next up
+  const nxt = nextExercise(i);
+  document.getElementById('nextUp').innerHTML = nxt ? "Hierna: <b>"+nxt+"</b>" : "Laatste onderdeel 💥";
+  paintClock();
+}
+function nextExercise(from){
+  for(let j=from+1;j<plan.segments.length;j++){
+    const s=plan.segments[j];
+    if(s.type==='work' && !s.warm && !s.cool) return s.name + (FOCUS_LABEL[s.focus]?" ("+FOCUS_LABEL[s.focus]+")":"");
+    if(s.cool) return "Cooldown";
+  }
+  return null;
+}
+function paintClock(){
+  document.getElementById('clock').textContent = remaining>=60 ? fmt(remaining) : remaining;
+  const s = plan.segments[i];
+  const frac = s.sec? remaining/s.sec : 0;
+  document.getElementById('ringFg').style.strokeDasharray = RING_LEN;
+  document.getElementById('ringFg').style.strokeDashoffset = RING_LEN*(1-frac);
+  // totals
+  let done=0; for(let j=0;j<i;j++) done+=plan.segments[j].sec; done += (s.sec-remaining);
+  document.getElementById('totalBar').style.width = (done/plan.total*100)+"%";
+  document.getElementById('totalElapsed').textContent = fmt(done);
+  document.getElementById('totalLeft').textContent = "nog "+fmt(plan.total-done);
+}
+function run(){
+  clearInterval(ticker);
+  ticker = setInterval(()=>{
+    if(paused) return;
+    remaining--;
+    if(remaining<=3 && remaining>0){ beep(700,0.08); vibrate(30); }
+    if(remaining<=0){
+      const wasWork = plan.segments[i].type==='work' && !plan.segments[i].warm && !plan.segments[i].cool;
+      beep(wasWork?1046:880,0.22,'square'); vibrate(wasWork?[60,40,60]:120);
+      i++;
+      if(i>=plan.segments.length){ finish(); return; }
+      loadSeg();
+      const t=plan.segments[i].type;
+      if(t==='work') beep(523,0.18);
+      return;
+    }
+    paintClock();
+  },1000);
+  paintClock();
+}
+function finish(){
+  clearInterval(ticker);
+  beep(659,0.15); setTimeout(()=>beep(880,0.15),160); setTimeout(()=>beep(1046,0.35),320);
+  vibrate([100,60,100,60,200]);
+  document.getElementById('phaseLbl').textContent="Klaar 🎉";
+  document.getElementById('focusTag').style.display='none';
+  document.getElementById('exName').textContent="Workout voltooid! 💪";
+  document.getElementById('exDesc').textContent="Top gedaan, "+(plan.rounds)+" rondes afgerond. Goed gerekt en water drinken.";
+  document.getElementById('clock').textContent="✓";
+  document.getElementById('ringFg').style.strokeDashoffset=0;
+  document.getElementById('nextUp').innerHTML="";
+  document.getElementById('pauseBtn').textContent="↩ Terug naar start";
+  document.getElementById('pauseBtn').onclick=exitPlayer;
+}
+function exitPlayer(){
+  clearInterval(ticker);
+  P.classList.remove('show');
+  document.getElementById('setup').style.display='block';
+  document.getElementById('pauseBtn').textContent="⏸ Pauze";
+  document.getElementById('pauseBtn').onclick=togglePause;
+  paused=false;
+  plan=null; renderPreview();
+}
+function togglePause(){
+  paused=!paused;
+  document.getElementById('pauseBtn').textContent = paused?"▶ Hervat":"⏸ Pauze";
+}
+document.getElementById('startBtn').addEventListener('click', startWorkout);
+document.getElementById('pauseBtn').addEventListener('click', togglePause);
+document.getElementById('skipBtn').addEventListener('click', ()=>{
+  i++; if(i>=plan.segments.length){ finish(); return; } loadSeg();
+});
+document.getElementById('prevBtn').addEventListener('click', ()=>{
+  // ga naar begin van huidige of vorige segment
+  if(remaining < plan.segments[i].sec-1){ loadSeg(); }
+  else if(i>0){ i--; loadSeg(); }
+});
+document.getElementById('quitBtn').addEventListener('click', ()=>{
+  if(confirm("Workout stoppen?")) exitPlayer();
+});
+
+/* houd scherm wakker indien mogelijk */
+let wakeLock=null;
+async function keepAwake(){ try{ if('wakeLock' in navigator) wakeLock=await navigator.wakeLock.request('screen'); }catch(e){} }
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && P.classList.contains('show')) keepAwake(); });
+document.getElementById('startBtn').addEventListener('click', keepAwake);
+
+paintChips();
+
+/* PWA: registreer service worker (alleen via http/https, niet bij file://) */
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  window.addEventListener('load', ()=> navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
