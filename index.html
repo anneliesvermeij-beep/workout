@@ -61,12 +61,12 @@
   .ptop{display:flex; justify-content:space-between; align-items:center; gap:10px}
   .phase{font-size:14px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--muted)}
   .xbtn{background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:8px 12px; font-size:14px; cursor:pointer}
-  .pcenter{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:6px}
+  .pcenter{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:6px; overflow-y:auto}
   .focusTag{font-size:13px; font-weight:700; letter-spacing:.5px; padding:5px 12px; border-radius:999px; background:var(--panel2); color:var(--muted)}
   .exName{font-size:30px; font-weight:800; line-height:1.15; margin:6px 4px 0}
   .exDesc{color:var(--muted); font-size:15px; max-width:420px; line-height:1.5; margin-top:6px}
   .clock{font-size:96px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1; margin:14px 0 4px}
-  .ring{position:relative; width:230px; height:230px; margin:6px auto}
+  .ring{position:relative; width:196px; height:196px; margin:4px auto}
   .ring svg{transform:rotate(-90deg)}
   .ring .ctr{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:66px; font-weight:800; font-variant-numeric:tabular-nums}
   .nextup{color:var(--muted); font-size:14px; margin-top:10px}
@@ -84,7 +84,14 @@
   #preview{display:none}
   .exItem{display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line)}
   .exItem:last-child{border-bottom:0}
-  .exItem .num{width:26px; height:26px; flex:none; border-radius:50%; background:var(--panel2); display:flex; align-items:center; justify-content:center; font-size:12px; color:var(--muted); font-weight:700}
+  .exItem .num{width:44px; height:44px; flex:none; border-radius:11px; background:var(--panel2); display:flex; align-items:center; justify-content:center; font-size:18px; color:var(--muted); font-weight:700; overflow:hidden; padding:3px}
+  .poseSvg{width:100%; height:100%; display:block}
+  .poseSvg line,.poseSvg circle{stroke:currentColor; stroke-width:4.5; fill:none; stroke-linecap:round; stroke-linejoin:round}
+  .poseSvg .pg{stroke:var(--line); stroke-width:3}
+  .poseSvg .pb{stroke:var(--muted); stroke-width:3; fill:none}
+  .poseSvg .pd{fill:var(--accent); stroke:none}
+  .exImg{width:120px; height:120px; color:var(--text); margin:2px auto 0}
+  body.is-rest .exImg, body.is-prep .exImg{display:none}
   .exItem .nm{font-weight:600; font-size:15px}
   .exItem .tg{font-size:12px; color:var(--muted)}
   .roundsep{font-size:12px; color:var(--accent); font-weight:700; text-transform:uppercase; letter-spacing:1px; padding:14px 0 4px}
@@ -154,6 +161,7 @@
   </div>
   <div class="pcenter">
     <span class="focusTag" id="focusTag">—</span>
+    <div class="exImg" id="exImg"></div>
     <div class="exName" id="exName">Klaarmaken…</div>
     <div class="exDesc" id="exDesc"></div>
     <div class="ring">
@@ -240,6 +248,61 @@ const DB = {
   ],
 };
 const FOCUS_LABEL = {benen:"Benen", core:"Core", schouders:"Schouders", buik:"Buik", billen:"Billen"};
+
+/* ---------------- Illustraties (poppetjes) ----------------
+   Eenvoudige SVG-houdingen. l=lijnen, l2=hulplijnen (muur/bankje),
+   h=hoofd, db=halters, boxr=bankje, gy=grondlijn-hoogte.  */
+const POSE = {
+  stand:{h:[50,24],l:[[50,30,50,56],[50,38,38,52],[50,38,62,52],[50,56,43,88],[50,56,57,88]]},
+  squat:{h:[42,32],l:[[44,38,49,56],[46,42,60,47],[49,56,61,63],[61,63,59,88]]},
+  lunge:{h:[46,26],l:[[48,32,48,55],[48,55,60,67],[60,67,60,88],[48,55,39,70],[39,70,31,88],[48,40,44,53]]},
+  wallsit:{h:[34,33],l:[[31,39,31,59],[31,59,56,59],[56,59,56,88],[31,43,49,57]],l2:[[27,18,27,88]]},
+  hinge:{h:[36,36],l:[[42,40,58,50],[58,50,60,69],[60,69,58,88],[44,42,46,65]],db:[[46,67]]},
+  jump:{h:[50,18],l:[[50,24,50,48],[50,28,40,18],[50,28,60,18],[50,48,44,70],[50,48,56,70]]},
+  plank:{h:[31,58],l:[[38,62,64,68],[64,68,84,86],[38,62,37,78],[37,78,27,86]]},
+  sideplank:{h:[30,40],l:[[34,46,55,64],[55,64,78,86],[34,46,30,60],[30,60,24,68],[38,48,44,34]]},
+  deadbug:{h:[26,76],l:[[30,76,54,76],[34,76,33,56],[54,76,62,60],[62,60,72,62],[43,76,43,58]],gy:80},
+  hollow:{h:[30,68],l:[[33,72,52,72],[52,72,72,66],[31,70,16,72]],gy:80},
+  twist:{h:[31,38],l:[[34,44,40,72],[40,72,58,64],[58,64,70,82],[36,48,50,56]],db:[[50,56]],gy:84},
+  bicycle:{h:[28,68],l:[[34,68,54,74],[54,74,46,60],[54,74,74,78],[34,67,45,62]],gy:82},
+  legraise:{h:[24,76],l:[[28,76,52,76],[52,76,55,50],[30,77,46,80]],gy:80},
+  crunch:{h:[31,64],l:[[36,68,54,76],[54,76,64,66],[64,66,62,82],[36,68,31,64]],gy:84},
+  situp:{h:[37,50],l:[[44,58,56,76],[56,76,66,64],[66,64,64,82],[44,58,40,54]],gy:84},
+  vup:{h:[31,52],l:[[36,56,50,78],[50,78,66,56],[37,58,52,60]],gy:82},
+  flutter:{h:[24,74],l:[[28,74,52,74],[52,74,70,66],[52,74,70,76],[30,75,44,78]],gy:80},
+  bridge:{h:[25,80],l:[[30,80,52,66],[52,66,66,66],[66,66,70,86],[32,80,44,82]]},
+  singlebridge:{h:[25,80],l:[[30,80,52,66],[52,66,66,66],[66,66,70,86],[52,66,40,52]]},
+  hipthrust:{h:[26,60],l:[[30,66,52,66],[52,66,66,66],[66,66,70,88]],db:[[52,62]],boxr:[20,66,14,12]},
+  donkeykick:{h:[30,56],l:[[36,60,58,60],[36,60,34,72],[34,72,26,80],[58,60,60,80],[58,60,76,54]],gy:82},
+  kickback:{h:[39,28],l:[[42,34,46,56],[46,56,46,88],[46,56,64,66],[42,40,36,52]]},
+  press:{h:[50,20],l:[[50,28,50,60],[50,60,44,88],[50,60,56,88],[50,34,42,24],[50,34,58,24]],db:[[42,22],[58,22]]},
+  lateral:{h:[50,24],l:[[50,30,50,60],[50,60,44,88],[50,60,56,88],[50,38,32,40],[50,38,68,40]],db:[[31,41],[69,41]]},
+  front:{h:[42,26],l:[[44,32,44,60],[44,60,40,88],[44,60,50,88],[44,38,66,40]],db:[[67,40]]},
+  yraise:{h:[50,22],l:[[50,30,50,60],[50,60,44,88],[50,60,56,88],[50,38,34,26],[50,38,66,26]],db:[[33,25],[67,25]]},
+  reversefly:{h:[50,30],l:[[50,36,50,58],[50,58,42,80],[50,58,58,80],[50,42,32,50],[50,42,68,50]],db:[[31,51],[69,51]]},
+  uprightrow:{h:[50,24],l:[[50,30,50,60],[50,60,44,88],[50,60,56,88],[50,36,38,42],[38,42,47,46],[50,36,62,42],[62,42,53,46]],db:[[47,47],[53,47]]},
+  stretch:{h:[50,24],l:[[50,30,50,60],[50,60,44,88],[50,60,56,88],[50,36,64,24],[50,36,42,48]]}
+};
+const NAME2POSE = {
+  "Squats":"squat","Goblet squat":"squat","Reverse lunges":"lunge","Bulgaarse split squat (L)":"lunge","Bulgaarse split squat (R)":"lunge","Squat pulses":"squat","Jump squats":"jump","Curtsy lunges":"lunge","Romanian deadlift":"hinge","Wall sit":"wallsit","Step-ups":"lunge",
+  "Plank op onderarmen":"plank","Side plank (L)":"sideplank","Side plank (R)":"sideplank","Dead bug":"deadbug","Hollow hold":"hollow","Russian twists":"twist","Bicycle crunches":"bicycle","Leg raises":"legraise","Heel taps":"crunch","Mountain climbers":"plank",
+  "Schouderpers":"press","Laterale raise":"lateral","Front raise":"front","Reverse fly":"reversefly","Arnold press":"press","Upright row":"uprightrow","Y-raise":"yraise","Press pulses":"press","Isometrische zijhef":"lateral",
+  "Crunches":"crunch","Reverse crunch":"legraise","Flutter kicks":"flutter","Sit-ups":"situp","V-ups":"vup","Toe touches":"vup","Scissor kicks":"flutter",
+  "Glute bridge":"bridge","Single-leg bridge (L)":"singlebridge","Single-leg bridge (R)":"singlebridge","Hip thrust":"hipthrust","Frog pumps":"bridge","Sumo squat":"squat","Staande kickback":"kickback","Donkey kicks (L)":"donkeykick","Donkey kicks (R)":"donkeykick"
+};
+function imgFor(name){ return NAME2POSE[name] || "stand"; }
+function renderPose(p){
+  if(!p) return '';
+  let s='<svg viewBox="0 0 100 100" class="poseSvg">';
+  const gy = p.gy||88;
+  s+=`<line x1="10" y1="${gy}" x2="90" y2="${gy}" class="pg"/>`;
+  if(p.boxr){const b=p.boxr; s+=`<rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" class="pb"/>`;}
+  (p.l2||[]).forEach(L=> s+=`<line x1="${L[0]}" y1="${L[1]}" x2="${L[2]}" y2="${L[3]}" class="pb"/>`);
+  (p.l||[]).forEach(L=> s+=`<line x1="${L[0]}" y1="${L[1]}" x2="${L[2]}" y2="${L[3]}"/>`);
+  if(p.h) s+=`<circle cx="${p.h[0]}" cy="${p.h[1]}" r="7"/>`;
+  (p.db||[]).forEach(D=> s+=`<rect x="${D[0]-5}" y="${D[1]-3}" width="10" height="6" rx="2" class="pd"/>`);
+  s+='</svg>'; return s;
+}
 
 /* ---------------- State ---------------- */
 let sel = ["benen","billen"];   // default
@@ -345,11 +408,11 @@ function renderPreview(){
   let curRound = 0;
   plan.segments.forEach(s=>{
     if(s.type==='prep') return;
-    if(s.warm){ addItem(list,"☀️","Warming-up", fmt(s.sec), "5 min losmaken"); return; }
-    if(s.cool){ addItem(list,"🧊","Cooldown", fmt(s.sec), "rekken & ademen"); return; }
+    if(s.warm){ addItem(list, renderPose(POSE.jump),"Warming-up", fmt(s.sec), "5 min losmaken"); return; }
+    if(s.cool){ addItem(list, renderPose(POSE.stretch),"Cooldown", fmt(s.sec), "rekken & ademen"); return; }
     if(s.type==='rest') return;
     if(s.round && s.round!==curRound){ curRound=s.round; const d=document.createElement('div'); d.className='roundsep'; d.textContent="Ronde "+curRound+" / "+plan.rounds; list.appendChild(d); }
-    addItem(list, s.dumbbell?"🏋️":"•", s.name, work+"s", FOCUS_LABEL[s.focus]||"");
+    addItem(list, renderPose(POSE[imgFor(s.name)]), s.name, work+"s", (s.dumbbell?"🏋️ ":"")+(FOCUS_LABEL[s.focus]||""));
   });
   document.getElementById('prevTitle').textContent = sel.map(k=>FOCUS_LABEL[k]).join(" + ");
   document.getElementById('prevMeta').textContent = "≈ "+fmt(plan.total)+" · "+plan.rounds+" rondes · "+work+"s/"+rest+"s";
@@ -402,6 +465,10 @@ function loadSeg(){
   if(s.focus) document.getElementById('focusTag').textContent = (s.dumbbell?"🏋️ ":"")+FOCUS_LABEL[s.focus]+(s.round?" · ronde "+s.round:"");
   document.getElementById('exName').textContent = s.name;
   document.getElementById('exDesc').textContent = s.desc||"";
+  // illustratie
+  const poseKey = s.warm ? 'jump' : s.cool ? 'stretch' : (s.type==='work' ? imgFor(s.name) : null);
+  document.getElementById('exImg').innerHTML = poseKey ? renderPose(POSE[poseKey]) : '';
+  document.getElementById('exImg').style.display = poseKey ? 'block' : 'none';
   // next up
   const nxt = nextExercise(i);
   document.getElementById('nextUp').innerHTML = nxt ? "Hierna: <b>"+nxt+"</b>" : "Laatste onderdeel 💥";
