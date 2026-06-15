@@ -286,6 +286,17 @@ const DB = {
 };
 const FOCUS_LABEL = {benen:"Benen", core:"Core", schouders:"Schouders", buik:"Buik", billen:"Billen", rug:"Rug"};
 
+/* Warming-up: losse blokken die continu in elkaar overlopen */
+const WARMUP = [
+  {n:"Marcheren op de plek", d:"Marcheer stevig op de plek, knieën hoog en armen mee. Kom op gang.", img:"march"},
+  {n:"Armcirkels", d:"Gestrekte armen grote cirkels laten maken, voor- en achterwaarts. Maak je schouders los.", img:"armswing"},
+  {n:"Heupen losdraaien", d:"Handen in de zij, draai je heupen in grote cirkels, beide kanten op.", img:"hips"},
+  {n:"Rompdraaien", d:"Voeten op schouderbreedte, draai je bovenlichaam ontspannen van links naar rechts.", img:"twiststand"},
+  {n:"Beenzwaaien", d:"Sta op één been en zwaai het andere been los voor- en achteruit. Wissel halverwege.", img:"legswing"},
+  {n:"Rustige squats", d:"Een paar langzame, diepe squats om je benen en heupen warm te maken.", img:"squat"},
+  {n:"Jumping jacks", d:"Spring met armen en benen tegelijk open en dicht. Tempo omhoog!", img:"jump"},
+];
+
 /* ---------------- Illustraties (poppetjes) ----------------
    Eenvoudige SVG-houdingen. l=lijnen, l2=hulplijnen (muur/bankje),
    h=hoofd, db=halters, boxr=bankje, gy=grondlijn-hoogte.  */
@@ -323,7 +334,12 @@ const POSE = {
   superman:{h:[33,68],l:[[37,72,62,72],[37,72,22,65],[62,72,78,65]],gy:80},
   goodmorning:{h:[35,36],l:[[42,40,58,50],[58,50,60,69],[60,69,58,88],[43,43,37,35]]},
   pullover:{h:[32,70],l:[[35,73,57,73],[35,73,21,65],[57,73,67,63],[67,63,65,82]],db:[[20,64]],gy:80},
-  birddog:{h:[32,58],l:[[38,62,58,62],[38,62,38,78],[58,62,58,78],[38,62,24,57],[58,62,74,57]],gy:80}
+  birddog:{h:[32,58],l:[[38,62,58,62],[38,62,38,78],[58,62,58,78],[38,62,24,57],[58,62,74,57]],gy:80},
+  march:{h:[45,24],l:[[46,30,46,58],[46,58,46,88],[46,58,60,56],[60,56,60,70],[46,38,58,44],[46,38,36,48]]},
+  armswing:{h:[50,24],l:[[50,30,50,60],[50,60,44,88],[50,60,56,88],[50,38,30,34],[50,38,70,34]]},
+  hips:{h:[50,24],l:[[50,30,50,58],[50,58,43,88],[50,58,57,88],[50,40,40,50],[40,50,46,57],[50,40,60,50],[60,50,54,57]]},
+  twiststand:{h:[50,24],l:[[50,30,50,58],[50,58,44,88],[50,58,56,88],[50,40,66,40],[50,42,64,48]]},
+  legswing:{h:[43,24],l:[[44,30,44,58],[44,58,44,88],[44,58,62,64],[44,38,32,44],[44,38,56,42]]}
 };
 const NAME2POSE = {
   "Squats":"squat","Goblet squat":"squat","Reverse lunges":"lunge","Bulgaarse split squat (L)":"lunge","Bulgaarse split squat (R)":"lunge","Squat pulses":"squat","Jump squats":"jump","Curtsy lunges":"lunge","Romanian deadlift":"hinge","Wall sit":"wallsit","Step-ups":"lunge",
@@ -420,7 +436,9 @@ function buildPlan(){
   // segmenten
   const seg = [];
   seg.push({type:"prep", sec:10, name:"Klaarmaken", desc:"Zorg dat je halters klaarliggen.", focus:null});
-  seg.push({type:"work", sec:warmupSec, name:"Warming-up", desc:"Rustig op gang: armcirkels, heupen losdraaien, een paar squats en knieheffen. Maak je gewrichten warm.", focus:null, warm:true});
+  // warming-up als losse blokken, continu in elkaar overlopend
+  const warmEach = Math.max(30, Math.round(warmupSec / WARMUP.length));
+  WARMUP.forEach(w=> seg.push({type:"work", sec:warmEach, name:w.n, desc:w.d, focus:null, warm:true, img:w.img}));
 
   for(let r=0;r<rounds;r++){
     // elke ronde lichte variatie in volgorde
@@ -448,13 +466,14 @@ function fmt(s){ s=Math.max(0,Math.round(s)); const m=(s/60)|0; const r=s%60; re
 function renderPreview(){
   buildPlan();
   const list = document.getElementById('prevList'); list.innerHTML="";
-  let curRound = 0;
+  let curRound = 0, warmHeader = false, coolHeader = false;
+  function header(txt){ const d=document.createElement('div'); d.className='roundsep'; d.textContent=txt; list.appendChild(d); }
   plan.segments.forEach(s=>{
     if(s.type==='prep') return;
-    if(s.warm){ addItem(list, renderPose(POSE.jump),"Warming-up", fmt(s.sec), "5 min losmaken", s.desc); return; }
-    if(s.cool){ addItem(list, renderPose(POSE.stretch),"Cooldown", fmt(s.sec), "rekken & ademen", s.desc); return; }
+    if(s.warm){ if(!warmHeader){ header("Warming-up"); warmHeader=true; } addItem(list, renderPose(POSE[s.img||'jump']), s.name, fmt(s.sec), "warming-up", s.desc); return; }
+    if(s.cool){ if(!coolHeader){ header("Cooldown"); coolHeader=true; } addItem(list, renderPose(POSE.stretch), s.name, fmt(s.sec), "rekken & ademen", s.desc); return; }
     if(s.type==='rest') return;
-    if(s.round && s.round!==curRound){ curRound=s.round; const d=document.createElement('div'); d.className='roundsep'; d.textContent="Ronde "+curRound+" / "+plan.rounds; list.appendChild(d); }
+    if(s.round && s.round!==curRound){ curRound=s.round; header("Ronde "+curRound+" / "+plan.rounds); }
     addItem(list, renderPose(POSE[imgFor(s.name)]), s.name, work+"s", (s.dumbbell?"🏋️ ":"")+(FOCUS_LABEL[s.focus]||""), s.desc);
   });
   document.getElementById('prevTitle').textContent = sel.map(k=>FOCUS_LABEL[k]).join(" + ");
@@ -524,7 +543,8 @@ const SPEAK_NAME = {
   "Single-leg bridge (L)":"Single leg bridge, left","Single-leg bridge (R)":"Single leg bridge, right",
   "Staande kickback":"Standing kickback","Donkey kicks (L)":"Donkey kicks, left","Donkey kicks (R)":"Donkey kicks, right",
   "Single-arm row (L)":"Single arm row, left","Single-arm row (R)":"Single arm row, right",
-  "Bent-over reverse fly":"Bent over reverse fly"
+  "Bent-over reverse fly":"Bent over reverse fly",
+  "Marcheren op de plek":"Marching","Armcirkels":"Arm circles","Heupen losdraaien":"Hip circles","Rompdraaien":"Torso twists","Beenzwaaien":"Leg swings","Rustige squats":"Slow squats","Jumping jacks":"Jumping jacks"
 };
 function speakName(name){ return SPEAK_NAME[name] || name; }
 function upcomingSpeak(from){
@@ -558,16 +578,15 @@ function loadSeg(){
   document.getElementById('exName').textContent = s.name;
   document.getElementById('exDesc').textContent = s.desc||"";
   // illustratie
-  const poseKey = s.warm ? 'jump' : s.cool ? 'stretch' : (s.type==='work' ? imgFor(s.name) : null);
+  const poseKey = s.warm ? (s.img||'jump') : s.cool ? 'stretch' : (s.type==='work' ? imgFor(s.name) : null);
   document.getElementById('exImg').innerHTML = poseKey ? renderPose(POSE[poseKey]) : '';
   document.getElementById('exImg').style.display = poseKey ? 'block' : 'none';
   // next up
   const nxt = nextExercise(i);
   document.getElementById('nextUp').innerHTML = nxt ? "Hierna: <b>"+nxt+"</b>" : "Laatste onderdeel 💥";
   // hardop aankondigen
-  if(s.warm) speak("Warm up");
-  else if(s.cool) speak("Cool down");
-  else if(s.type==='work') speak(speakName(s.name));
+  if(s.cool) speak("Cool down");
+  else if(s.warm || s.type==='work') speak(speakName(s.name));
   else if(s.type==='rest'){ const nx = upcomingSpeak(i); if(nx) speak("Next, "+nx); }
   paintClock();
 }
