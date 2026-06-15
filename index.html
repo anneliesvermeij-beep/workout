@@ -145,6 +145,29 @@
     </div>
   </div>
 
+  <div class="card">
+    <div class="label">Geluidsignalen (over je muziek heen)</div>
+    <div class="row" style="align-items:center; gap:14px">
+      <span style="font-size:18px">🔈</span>
+      <input type="range" id="volRange" min="0" max="100" value="65" style="flex:1; accent-color:var(--accent)">
+      <button class="big ghost" id="testSound" style="width:auto; padding:10px 16px; font-size:14px">▶ Test</button>
+    </div>
+    <div class="row" style="justify-content:space-between; align-items:center; margin-top:14px">
+      <div>
+        <div style="font-weight:600">🗣️ Oefening hardop (Engels)</div>
+        <div class="hint" style="margin-top:3px">Zegt de naam van de oefening en kondigt de volgende aan</div>
+      </div>
+      <div class="seg" id="voiceSeg">
+        <button data-v="1" data-on="1">Aan</button>
+        <button data-v="0">Uit</button>
+      </div>
+    </div>
+    <div class="hint">
+      🎵 Speel eerst <b>Spotify</b> en start dan de workout — de piepjes klinken er gewoon doorheen, je muziek stopt niet.<br>
+      📱 Op de iPhone: zet de <b>zijschakelaar op bellen</b> (niet op stil), anders dempt je telefoon de piepjes terwijl de muziek doorspeelt. Houd het scherm aan tijdens de workout.
+    </div>
+  </div>
+
   <button class="big" id="genBtn">Workout samenstellen →</button>
 
   <div class="card" id="preview" style="margin-top:16px">
@@ -457,17 +480,61 @@ const P = document.getElementById('player');
 let i=0, remaining=0, paused=false, ticker=null, elapsedTotal=0, audioCtx=null;
 const RING_LEN = 2*Math.PI*104;
 
+/* beepGain: master-volume voor de signalen (0..3), instelbaar via de slider */
+let beepGain = 1.6;
+
 function beep(freq=880, dur=0.12, type='sine', vol=0.25){
   try{
     if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended') audioCtx.resume();
     const o=audioCtx.createOscillator(), g=audioCtx.createGain();
     o.type=type; o.frequency.value=freq; o.connect(g); g.connect(audioCtx.destination);
-    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    const v = Math.min(0.95, vol*beepGain);
+    g.gain.setValueAtTime(v, audioCtx.currentTime);
     g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+dur);
     o.start(); o.stop(audioCtx.currentTime+dur);
   }catch(e){}
 }
 function vibrate(ms){ if(navigator.vibrate) navigator.vibrate(ms); }
+
+/* ---------------- Spraak (Engels) ---------------- */
+let voiceOn = true, enVoice = null;
+function pickVoice(){
+  try{
+    const vs = speechSynthesis.getVoices();
+    enVoice = vs.find(v=>/en[-_]?US/i.test(v.lang)) || vs.find(v=>/^en/i.test(v.lang)) || null;
+  }catch(e){}
+}
+if('speechSynthesis' in window){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function speak(text){
+  if(!voiceOn || !text || !('speechSynthesis' in window)) return;
+  try{
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US'; if(enVoice) u.voice = enVoice;
+    u.rate = 1.05; u.pitch = 1; u.volume = 1;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+/* Engelse, goed uit te spreken namen (afwijkend van de schermtekst) */
+const SPEAK_NAME = {
+  "Schouderpers":"Shoulder press","Laterale raise":"Lateral raise","Y-raise":"Y raise","Isometrische zijhef":"Isometric side hold",
+  "Bulgaarse split squat (L)":"Bulgarian split squat, left","Bulgaarse split squat (R)":"Bulgarian split squat, right",
+  "Plank op onderarmen":"Forearm plank","Side plank (L)":"Side plank, left","Side plank (R)":"Side plank, right",
+  "Single-leg bridge (L)":"Single leg bridge, left","Single-leg bridge (R)":"Single leg bridge, right",
+  "Staande kickback":"Standing kickback","Donkey kicks (L)":"Donkey kicks, left","Donkey kicks (R)":"Donkey kicks, right",
+  "Single-arm row (L)":"Single arm row, left","Single-arm row (R)":"Single arm row, right",
+  "Bent-over reverse fly":"Bent over reverse fly"
+};
+function speakName(name){ return SPEAK_NAME[name] || name; }
+function upcomingSpeak(from){
+  for(let j=from+1;j<plan.segments.length;j++){
+    const s=plan.segments[j];
+    if(s.type==='work' && !s.warm && !s.cool) return speakName(s.name);
+    if(s.cool) return "cool down";
+  }
+  return null;
+}
 
 function startWorkout(){
   if(!plan) buildPlan();
@@ -475,6 +542,7 @@ function startWorkout(){
   document.getElementById('setup').style.display='none';
   P.classList.add('show');
   if(!audioCtx){ try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+  speak("Let's go");   // ontgrendelt spraak binnen de tik (nodig op iPhone)
   loadSeg();
   run();
 }
@@ -496,6 +564,11 @@ function loadSeg(){
   // next up
   const nxt = nextExercise(i);
   document.getElementById('nextUp').innerHTML = nxt ? "Hierna: <b>"+nxt+"</b>" : "Laatste onderdeel 💥";
+  // hardop aankondigen
+  if(s.warm) speak("Warm up");
+  else if(s.cool) speak("Cool down");
+  else if(s.type==='work') speak(speakName(s.name));
+  else if(s.type==='rest'){ const nx = upcomingSpeak(i); if(nx) speak("Next, "+nx); }
   paintClock();
 }
 function nextExercise(from){
@@ -551,9 +624,11 @@ function finish(){
   document.getElementById('nextUp').innerHTML="";
   document.getElementById('pauseBtn').textContent="↩ Terug naar start";
   document.getElementById('pauseBtn').onclick=exitPlayer;
+  speak("Workout complete. Great job!");
 }
 function exitPlayer(){
   clearInterval(ticker);
+  try{ if('speechSynthesis' in window) speechSynthesis.cancel(); }catch(e){}
   P.classList.remove('show');
   document.getElementById('setup').style.display='block';
   document.getElementById('pauseBtn').textContent="⏸ Pauze";
@@ -584,6 +659,36 @@ let wakeLock=null;
 async function keepAwake(){ try{ if('wakeLock' in navigator) wakeLock=await navigator.wakeLock.request('screen'); }catch(e){} }
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && P.classList.contains('show')) keepAwake(); });
 document.getElementById('startBtn').addEventListener('click', keepAwake);
+
+/* ---------------- Geluid & stem: bediening + opslaan ---------------- */
+(function(){
+  const vr = document.getElementById('volRange');
+  // herstel opgeslagen voorkeuren
+  const savedVol = localStorage.getItem('beepVol');
+  if(savedVol!==null){ vr.value = savedVol; }
+  beepGain = (vr.value/100)*3;
+  const savedVoice = localStorage.getItem('voiceOn');
+  if(savedVoice!==null){
+    voiceOn = savedVoice==='1';
+    [...document.getElementById('voiceSeg').children].forEach(b=> b.dataset.on = (b.dataset.v===savedVoice)?"1":"0");
+  }
+  vr.addEventListener('input', ()=>{
+    beepGain = (vr.value/100)*3;
+    localStorage.setItem('beepVol', vr.value);
+  });
+  document.getElementById('testSound').addEventListener('click', ()=>{
+    if(!audioCtx){ try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+    beep(700,0.08); setTimeout(()=>beep(1046,0.22,'square'),140);
+    speak("Squats");
+  });
+  document.getElementById('voiceSeg').addEventListener('click', e=>{
+    const b = e.target.closest('button'); if(!b) return;
+    [...document.getElementById('voiceSeg').children].forEach(x=>x.dataset.on="0"); b.dataset.on="1";
+    voiceOn = b.dataset.v==='1';
+    localStorage.setItem('voiceOn', voiceOn?'1':'0');
+    if(voiceOn) speak("Voice on");
+  });
+})();
 
 paintChips();
 
