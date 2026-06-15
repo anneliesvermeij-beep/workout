@@ -101,8 +101,17 @@
   .logItem:last-child{border-bottom:0}
   .logItem .lf{font-weight:600; font-size:15px}
   .logItem .ld{font-size:12px; color:var(--muted); margin-top:2px}
-  .logItem .lt{text-align:right; font-size:13px; color:var(--muted)}
+  .logItem .lt{text-align:right; font-size:13px; color:var(--muted); white-space:nowrap}
   .logItem .lt span{font-size:11px}
+  .logItem .ln{font-size:13px; color:var(--text); opacity:.82; margin-top:5px; line-height:1.4; font-style:italic}
+  .logItem .wb{display:inline-block; margin-top:5px; font-size:12px; color:var(--accent2); font-weight:600}
+  .logDel{color:var(--muted); cursor:pointer; font-size:20px; line-height:1; padding:0 2px 0 10px; text-decoration:none; flex:none}
+  .fld{margin-bottom:12px}
+  .fld label{display:block; font-size:13px; color:var(--muted); margin-bottom:6px; font-weight:600}
+  .fld input,.fld select,.fld textarea{width:100%; background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:11px 12px; font-size:15px; font-family:inherit}
+  .fld textarea{resize:vertical; min-height:58px}
+  .frow{display:flex; gap:10px}
+  .frow .fld{flex:1}
 </style>
 </head>
 <body>
@@ -189,6 +198,39 @@
       <a class="link" id="clearLog">wissen</a>
     </div>
     <div id="logStats" class="hint" style="margin-top:8px"></div>
+    <button class="big ghost" id="addToggle" style="margin:12px 0 4px">➕ Eigen workout toevoegen</button>
+    <div id="addForm" style="display:none; margin:8px 0 4px">
+      <div class="fld">
+        <label>Activiteit</label>
+        <select id="mActivity">
+          <option>Hardlopen</option>
+          <option>Bokszaktraining</option>
+          <option>Cardio kickboksen</option>
+          <option>Kickboksen sparren</option>
+          <option>Hyrox</option>
+          <option>Dameskickboksen</option>
+          <option>Jiujitsu</option>
+          <option>Grappling</option>
+          <option>Circuittraining</option>
+          <option value="__other">Anders…</option>
+        </select>
+      </div>
+      <div class="fld" id="customWrap" style="display:none">
+        <label>Eigen activiteit</label>
+        <input id="mCustom" type="text" placeholder="bv. Zwemmen">
+      </div>
+      <div class="frow">
+        <div class="fld"><label>Datum</label><input id="mDate" type="date"></div>
+        <div class="fld"><label>Duur (min)</label><input id="mDur" type="number" min="0" inputmode="numeric" placeholder="bv. 45"></div>
+      </div>
+      <div class="fld" id="kmWrap"><label>Afstand (km) — optioneel</label><input id="mKm" type="number" min="0" step="0.1" inputmode="decimal" placeholder="bv. 5"></div>
+      <div class="fld"><label>Hoe voelt je pols? (1 = slecht · 10 = top)</label><input id="mWrist" type="number" min="1" max="10" inputmode="numeric" placeholder="bv. 8"></div>
+      <div class="fld"><label>Notitie — hoe ging het?</label><textarea id="mNote" placeholder="bv. lekker getraind, goede energie"></textarea></div>
+      <div class="frow">
+        <button class="big" id="saveManual">Opslaan</button>
+        <button class="big ghost" id="cancelManual" style="flex:0 0 auto; width:auto; padding:18px 18px">Annuleer</button>
+      </div>
+    </div>
     <div id="logList"></div>
   </div>
 </div>
@@ -661,6 +703,7 @@ function finish(){
   speak("Workout complete. Great job!");
   // opslaan in logboek
   saveLogEntry({
+    kind:'app',
     date: new Date().toISOString(),
     focus: sel.map(k=>FOCUS_LABEL[k]).join(" + "),
     dur, work, rest, rounds: plan.rounds
@@ -733,37 +776,108 @@ document.getElementById('startBtn').addEventListener('click', keepAwake);
 
 /* ---------------- Logboek ---------------- */
 const LOG_KEY = 'workoutLog';
-function getLog(){ try{ return JSON.parse(localStorage.getItem(LOG_KEY)) || []; }catch(e){ return []; } }
-function saveLogEntry(entry){
-  const l = getLog(); l.unshift(entry);
-  localStorage.setItem(LOG_KEY, JSON.stringify(l.slice(0,300)));
+function getLog(){
+  let l; try{ l = JSON.parse(localStorage.getItem(LOG_KEY)) || []; }catch(e){ l = []; }
+  // migratie: zorg dat elke regel een id heeft
+  let changed = false;
+  l.forEach(e=>{ if(!e.id){ e.id = 'id'+Math.random().toString(36).slice(2)+Date.now().toString(36); changed=true; } });
+  if(changed) localStorage.setItem(LOG_KEY, JSON.stringify(l));
+  return l;
 }
+function saveLogEntry(entry){
+  if(!entry.id) entry.id = 'id'+Math.random().toString(36).slice(2)+Date.now().toString(36);
+  const l = getLog(); l.push(entry);
+  localStorage.setItem(LOG_KEY, JSON.stringify(l.slice(-300)));
+}
+function deleteEntry(id){
+  const l = getLog().filter(e=> e.id !== id);
+  localStorage.setItem(LOG_KEY, JSON.stringify(l));
+  renderLog();
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function renderLog(){
-  const l = getLog();
+  const l = getLog().slice().sort((a,b)=> new Date(b.date) - new Date(a.date));
   const stats = document.getElementById('logStats');
   const list = document.getElementById('logList');
   const clearBtn = document.getElementById('clearLog');
   if(!l.length){
-    stats.textContent = "Nog geen workouts. Voltooi er één en hij verschijnt hier.";
+    stats.textContent = "Nog geen workouts. Voltooi er één of voeg er zelf één toe — hij verschijnt hier.";
     list.innerHTML = ""; clearBtn.style.display = 'none'; return;
   }
   clearBtn.style.display = 'inline';
   const weekAgo = Date.now() - 7*864e5;
   const wk = l.filter(e=> new Date(e.date).getTime() >= weekAgo).length;
-  stats.textContent = l.length + " workout" + (l.length>1?"s":"") + " voltooid · " + wk + " deze week";
+  stats.textContent = l.length + " workout" + (l.length>1?"s":"") + " · " + wk + " deze week";
   list.innerHTML = "";
   l.forEach(e=>{
     const d = new Date(e.date);
     const ds = d.toLocaleDateString('nl-NL', {weekday:'short', day:'numeric', month:'short'});
     const ts = d.toLocaleTimeString('nl-NL', {hour:'2-digit', minute:'2-digit'});
+    let title, right;
+    if(e.kind === 'manual'){
+      title = esc(e.activity || 'Workout');
+      const bits = [];
+      if(e.dur) bits.push(e.dur+' min');
+      if(e.km)  bits.push(e.km+' km');
+      right = bits.join('<br>') || '–';
+    }else{
+      title = esc(e.focus || 'Workout');
+      right = e.dur+' min<br><span>'+e.rounds+' rondes · '+e.work+'/'+e.rest+'s</span>';
+    }
+    const note  = e.note  ? `<div class="ln">“${esc(e.note)}”</div>` : '';
+    const wrist = (e.wrist!=null && e.wrist!=='') ? `<div class="wb">🤚 pols ${esc(e.wrist)}/10</div>` : '';
     const el = document.createElement('div'); el.className='logItem';
-    el.innerHTML = `<div><div class="lf">${e.focus}</div><div class="ld">${ds} · ${ts}</div></div>`+
-      `<div class="lt">${e.dur} min<br><span>${e.rounds} rondes · ${e.work}/${e.rest}s</span></div>`;
+    el.innerHTML =
+      `<div style="flex:1"><div class="lf">${title}</div><div class="ld">${ds} · ${ts}</div>${wrist}${note}</div>`+
+      `<div class="lt">${right}</div>`+
+      `<a class="logDel" data-id="${e.id}" title="Verwijderen">×</a>`;
     list.appendChild(el);
   });
 }
+document.getElementById('logList').addEventListener('click', e=>{
+  const del = e.target.closest('.logDel'); if(!del) return;
+  if(confirm("Deze regel verwijderen?")) deleteEntry(del.dataset.id);
+});
 document.getElementById('clearLog').addEventListener('click', ()=>{
   if(confirm("Hele logboek wissen?")){ localStorage.removeItem(LOG_KEY); renderLog(); }
+});
+
+/* --- Eigen workout toevoegen --- */
+const addForm = document.getElementById('addForm');
+const mActivity = document.getElementById('mActivity');
+function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function updateFormFields(){
+  document.getElementById('customWrap').style.display = mActivity.value==='__other' ? 'block':'none';
+  const showKm = mActivity.value==='Hardlopen' || mActivity.value==='Hyrox';
+  document.getElementById('kmWrap').style.display = showKm ? 'block':'none';
+}
+mActivity.addEventListener('change', updateFormFields);
+document.getElementById('addToggle').addEventListener('click', ()=>{
+  const open = addForm.style.display!=='none';
+  if(open){ addForm.style.display='none'; return; }
+  document.getElementById('mDate').value = todayStr();
+  updateFormFields();
+  addForm.style.display='block';
+});
+document.getElementById('cancelManual').addEventListener('click', ()=>{ addForm.style.display='none'; });
+document.getElementById('saveManual').addEventListener('click', ()=>{
+  let activity = mActivity.value;
+  if(activity==='__other'){ activity = document.getElementById('mCustom').value.trim() || 'Eigen workout'; }
+  const dateVal = document.getElementById('mDate').value;
+  const date = dateVal ? new Date(dateVal+'T12:00:00').toISOString() : new Date().toISOString();
+  const num = id=>{ const v=document.getElementById(id).value.trim(); return v===''?null:Number(v); };
+  saveLogEntry({
+    kind:'manual', date, activity,
+    dur: num('mDur'),
+    km: (mActivity.value==='Hardlopen'||mActivity.value==='Hyrox') ? num('mKm') : null,
+    wrist: num('mWrist'),
+    note: document.getElementById('mNote').value.trim() || null
+  });
+  // reset
+  ['mDur','mKm','mWrist','mNote','mCustom'].forEach(id=>document.getElementById(id).value='');
+  mActivity.value='Hardlopen';
+  addForm.style.display='none';
+  renderLog();
 });
 renderLog();
 
