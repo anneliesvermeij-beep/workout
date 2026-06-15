@@ -97,6 +97,12 @@
   .exItem .tg{font-size:12px; color:var(--muted)}
   .roundsep{font-size:12px; color:var(--accent); font-weight:700; text-transform:uppercase; letter-spacing:1px; padding:14px 0 4px}
   a.link{color:var(--accent2); cursor:pointer; text-decoration:underline}
+  .logItem{display:flex; justify-content:space-between; align-items:center; padding:11px 0; border-bottom:1px solid var(--line)}
+  .logItem:last-child{border-bottom:0}
+  .logItem .lf{font-weight:600; font-size:15px}
+  .logItem .ld{font-size:12px; color:var(--muted); margin-top:2px}
+  .logItem .lt{text-align:right; font-size:13px; color:var(--muted)}
+  .logItem .lt span{font-size:11px}
 </style>
 </head>
 <body>
@@ -175,6 +181,15 @@
     <div id="prevList"></div>
     <div class="meta"><span id="prevMeta"></span><a class="link" id="regenBtn">↻ Andere oefeningen</a></div>
     <button class="big" id="startBtn" style="margin-top:16px">▶ Start workout</button>
+  </div>
+
+  <div class="card" id="logCard">
+    <div class="row" style="justify-content:space-between; align-items:center">
+      <div class="label" style="margin:0">📒 Logboek</div>
+      <a class="link" id="clearLog">wissen</a>
+    </div>
+    <div id="logStats" class="hint" style="margin-top:8px"></div>
+    <div id="logList"></div>
   </div>
 </div>
 
@@ -644,6 +659,13 @@ function finish(){
   document.getElementById('pauseBtn').textContent="↩ Terug naar start";
   document.getElementById('pauseBtn').onclick=exitPlayer;
   speak("Workout complete. Great job!");
+  // opslaan in logboek
+  saveLogEntry({
+    date: new Date().toISOString(),
+    focus: sel.map(k=>FOCUS_LABEL[k]).join(" + "),
+    dur, work, rest, rounds: plan.rounds
+  });
+  renderLog();
 }
 function exitPlayer(){
   clearInterval(ticker);
@@ -708,6 +730,42 @@ document.getElementById('startBtn').addEventListener('click', keepAwake);
     if(voiceOn) speak("Voice on");
   });
 })();
+
+/* ---------------- Logboek ---------------- */
+const LOG_KEY = 'workoutLog';
+function getLog(){ try{ return JSON.parse(localStorage.getItem(LOG_KEY)) || []; }catch(e){ return []; } }
+function saveLogEntry(entry){
+  const l = getLog(); l.unshift(entry);
+  localStorage.setItem(LOG_KEY, JSON.stringify(l.slice(0,300)));
+}
+function renderLog(){
+  const l = getLog();
+  const stats = document.getElementById('logStats');
+  const list = document.getElementById('logList');
+  const clearBtn = document.getElementById('clearLog');
+  if(!l.length){
+    stats.textContent = "Nog geen workouts. Voltooi er één en hij verschijnt hier.";
+    list.innerHTML = ""; clearBtn.style.display = 'none'; return;
+  }
+  clearBtn.style.display = 'inline';
+  const weekAgo = Date.now() - 7*864e5;
+  const wk = l.filter(e=> new Date(e.date).getTime() >= weekAgo).length;
+  stats.textContent = l.length + " workout" + (l.length>1?"s":"") + " voltooid · " + wk + " deze week";
+  list.innerHTML = "";
+  l.forEach(e=>{
+    const d = new Date(e.date);
+    const ds = d.toLocaleDateString('nl-NL', {weekday:'short', day:'numeric', month:'short'});
+    const ts = d.toLocaleTimeString('nl-NL', {hour:'2-digit', minute:'2-digit'});
+    const el = document.createElement('div'); el.className='logItem';
+    el.innerHTML = `<div><div class="lf">${e.focus}</div><div class="ld">${ds} · ${ts}</div></div>`+
+      `<div class="lt">${e.dur} min<br><span>${e.rounds} rondes · ${e.work}/${e.rest}s</span></div>`;
+    list.appendChild(el);
+  });
+}
+document.getElementById('clearLog').addEventListener('click', ()=>{
+  if(confirm("Hele logboek wissen?")){ localStorage.removeItem(LOG_KEY); renderLog(); }
+});
+renderLog();
 
 paintChips();
 
